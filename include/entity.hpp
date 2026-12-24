@@ -4,6 +4,7 @@
 #include "graphic_handler.hpp"
 #include "sound.hpp"
 #include "sdl_window.hpp"
+#include "pos.hpp"
 
 #include <wx/wx.h>
 #include <array>
@@ -102,7 +103,7 @@ public:
 //definition of the class Food, child of entity
 class Food : public Entity {
     static std::mt19937 gen;
-    std::unique_ptr<Pos> cords = nullptr;
+    std::unique_ptr<Pos> cords;
 
 public:
     Food(const std::shared_ptr<Window> &gameWin, Arena *arr);
@@ -110,16 +111,4 @@ public:
     void genFood();
 
     void clearItem() override;
-};
-
-class Pos {
-    int x;
-    int y;
-
-public:
-    Pos(int x, int y);
-
-    [[nodiscard]] int getX() const;
-
-    [[nodiscard]] int getY() const;
 };

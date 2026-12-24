@@ -7,7 +7,8 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 project(Snake)
 
 include(cmake/CMakeRC.cmake)
-file(GLOB SOURCES "src/*.cpp")
+file(GLOB_RECURSE SOURCES "src/*.cpp")
+file(GLOB_RECURSE SOURCES_SERVER "server/*.cpp")
 file(GLOB_RECURSE RES_FILES CONFIGURE_DEPENDS "res/*")
 
 find_package(wxWidgets COMPONENTS core base REQUIRED)
@@ -19,8 +20,10 @@ find_package(enet REQUIRED)
 find_package(glaze REQUIRED)
 
 add_executable(snake ${SOURCES})
+add_executable(snake_server ${SOURCES_SERVER} src/pos.cpp)
 
 target_include_directories(snake PRIVATE include)
+target_include_directories(snake_server PRIVATE include)
 
 cmrc_add_resource_library(snake_res NAMESPACE res WHENCE res ${RES_FILES})
 
@@ -33,6 +36,11 @@ target_link_libraries(snake PRIVATE
         enet::enet
         glaze::glaze
         snake_res
+)
+
+target_link_libraries(snake_server PRIVATE
+        glaze::glaze
+        enet::enet
 )
 
 if (CMAKE_SYSTEM_NAME STREQUAL "FreeBSD")

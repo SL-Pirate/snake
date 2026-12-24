@@ -1,11 +1,16 @@
+//
+// Created by slpirate on 12/24/26.
+//
+
 #include <iostream>
 #include <memory>
+#include <string>
 #include <enet/enet.h>
-#include <glaze/glaze.hpp>
+#include <glaze/json/write.hpp>
 
-#include "network.hpp"
-#include "room.hpp"
-#include "event_handler.hpp"
+#include "networking/network.hpp"
+#include "networking/event_handler.hpp"
+#include "networking/room.hpp"
 
 #define ENET_PORT 8080
 
@@ -44,6 +49,7 @@ int main() {
                         case POLL_PLAYERS:
                             reply(event, getPlayersInRoom(event));
                             break;
+                        default: ;
                     }
                 }
             }
@@ -57,7 +63,7 @@ template<typename T>
 static std::optional<NetworkPacket<T> > readPacket(const std::unique_ptr<ENetEvent> &event) {
     std::string_view data(reinterpret_cast<const char *>(event->packet->data), event->packet->dataLength);
     auto packet = NetworkPacket<T>{};
-    if (glz::read<netOpts>(packet, data)) {
+    if (glz::read<Network::netOpts>(packet, data)) {
         return std::nullopt;
     }
 
@@ -85,10 +91,14 @@ static std::string joinRoom(const std::unique_ptr<ENetEvent> &event) {
     const auto roomId = data.value().data.value().roomId;
     auto room = Room::findRoom(roomId);
     if (!room.has_value()) return "ROOM_NOT_FOUND";
+    if (room.value().isFull()) return "ROOM_FULL";
     room.value().joinRoom(
         std::make_shared<Player>(
+            address_to_string(event->peer).value(),
             data.value().data.value().name,
-            address_to_string(event->peer).value()
+            room.value().isEmpty(), // first to join is admin
+            data.value().data.value().color,
+            room.value().genSnake()
         )
     );
 
@@ -106,7 +116,8 @@ static std::vector<std::string> getPlayersInRoom(const std::unique_ptr<ENetEvent
 
 static void disconnect(const std::unique_ptr<ENetEvent> &event) {
     const auto address = address_to_string(event->peer).value();
-    Room::disconnectFromRoom(address);
+    const auto room = Room::findRoomByPlayerId(address);
+    room->disconnect(address);
 }
 
 template<typename T>

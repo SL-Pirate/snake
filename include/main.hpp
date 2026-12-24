@@ -2,7 +2,6 @@
 
 //marcos
 #define SDL_MAIN_HANDLED
-#define VERSION "v5.2.1"
 #define TEXT_WIDTH 16
 #define TEXT_HEIGHT 16
 #define NUM_FOOD_ITEMS_SINGLE_PLAYER 2
@@ -13,17 +12,12 @@
 #include <cmrc/cmrc.hpp>
 #include <SDL.h>
 
+// ReSharper disable once CppUnusedIncludeDirective
+#include "enums.hpp"
+
 CMRC_DECLARE(res);
 
 #define GAME_SCREEN_SCORE_HEIGHT_OFFSET 44
-
-//ENUMs
-enum ID { WALL, SNAKE, FOOD };
-
-//enums required to determine the direction of the movement of the snake
-enum Dir { up, down, left, right, none };
-
-enum BodyColor { RED, BLUE };
 
 //global vars
 inline int winWidth = 496;

@@ -2,9 +2,10 @@
 
 #include <memory>
 #include <enet/enet.h>
-#include <iostream>
 #include <optional>
 #include <glaze/core/opts.hpp>
+
+#include "enums.hpp"
 
 constexpr long RESPONSE_TIMEOUT = 5000;
 
@@ -17,7 +18,6 @@ class Network {
     std::unique_ptr<ENetAddress> enetAddress = nullptr;
     std::unique_ptr<ENetPeer> server = nullptr;
     std::unique_ptr<ENetEvent> event = nullptr;
-    static constexpr glz::opts netOpts{.null_terminated = false};
 
     bool connectToServer();
 
@@ -25,6 +25,8 @@ class Network {
     void sendPacket(NetworkPacket<T> data) const;
 
 public:
+    static constexpr glz::opts netOpts{.null_terminated = false};
+
     bool initialize();
 
     void deinitialize() const;
@@ -59,4 +61,8 @@ struct NetworkPacket { // NOLINT(*-pro-type-member-init)
 struct ConnectSessionData {
     std::string roomId;
     std::string name;
+    BodyColor color;
+
+    // to check if matches the server version
+    std::string clientVersion;
 };

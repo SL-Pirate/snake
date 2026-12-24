@@ -1,4 +1,4 @@
-#include "network.hpp"
+#include "../include/networking/network.hpp"
 #include <glaze/glaze.hpp>
 #include <utility>
 
@@ -47,7 +47,7 @@ bool Network::connectToServer() {
 
 template<typename T>
 void Network::sendPacket(NetworkPacket<T> data) const {
-    const std::string json = glz::write_json(data).value_or("null");
+    const std::string json = glz::write_json(data).value_or("{}");
     const auto packet = std::unique_ptr<ENetPacket>(
         enet_packet_create(json.data(), json.size(), ENET_PACKET_FLAG_RELIABLE));
     enet_peer_send(server.get(), 0, packet.get());
@@ -56,7 +56,7 @@ void Network::sendPacket(NetworkPacket<T> data) const {
 
 bool Network::connectToSession(std::string roomId, std::string name) const {
     const auto data = NetworkPacket{
-        .type = JOIN_ROOM, .data = std::optional{ConnectSessionData{std::move(roomId), std::move(name)}}
+        .type = JOIN_ROOM, .data = std::optional{ConnectSessionData{.roomId = std::move(roomId), .name = std::move(name)}}
     };
     sendPacket(data);
 

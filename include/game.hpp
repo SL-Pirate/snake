@@ -2,7 +2,7 @@
 
 #include "entity.hpp"
 #include "main.hpp"
-#include "network.hpp"
+#include "networking/network.hpp"
 #include "wxwids.hpp"
 #include "sdl_window.hpp"
 

@@ -1,4 +1,4 @@
-#include "entity.hpp"
+#include "pos.hpp"
 
 Pos::Pos(const int x, const int y) {
     this->x = x;

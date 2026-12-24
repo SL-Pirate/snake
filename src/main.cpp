@@ -10,7 +10,7 @@
 #include <random>
 #include <wx/wx.h>
 
-#include "network.hpp"
+#include "../include/networking/network.hpp"
 
 int main(int argc, char **argv) {
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) < 0) {

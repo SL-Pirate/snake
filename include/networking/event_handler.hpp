@@ -1,9 +1,8 @@
 #pragma once
+
 #include <memory>
 #include <optional>
 #include <enet/enet.h>
-
-#include "network.hpp"
 
 template<typename T>
 static std::optional<NetworkPacket<T> > readPacket(const std::unique_ptr<ENetEvent> &event);
