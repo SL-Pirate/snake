@@ -17,11 +17,21 @@
 #include <unordered_map>
 #include <optional>
 #include <vector>
+#include <enet/enet.h>
 
 #include "enums.hpp"
 #include "pos.hpp"
 
 struct Player {
+    std::string id; // Player id = player ip address
+    std::string name;
+    bool isAdmin = false;
+    BodyColor color;
+    ENetPeer *peer;
+    std::vector<Pos> snake;
+};
+
+struct PlayerSendable {
     std::string id; // Player id = player ip address
     std::string name;
     bool isAdmin = false;
@@ -65,6 +75,8 @@ public:
     [[nodiscard]] std::vector<Pos> genSnake() const;
 
     std::vector<std::string> getPlayerNamesInRoom();
+
+    std::array<ENetPeer *, MAX_NUM_PLAYERS> getPeers();
 
     static std::optional<Room> findRoom(const std::string &roomId);
 

@@ -6,6 +6,7 @@
 #include <glaze/core/opts.hpp>
 
 #include "enums.hpp"
+#include "pos.hpp"
 
 constexpr long RESPONSE_TIMEOUT = 5000;
 
@@ -49,7 +50,10 @@ public:
 enum NetworkEventType {
     CREATE_ROOM = 0,
     JOIN_ROOM = 1,
-    POLL_PLAYERS = 2
+    POLL_PLAYERS = 2,
+    SYNC_PLAYER = 3,
+    GET_PLAYERS = 4,
+    START_GAME = 5,
 };
 
 template <typename T>
@@ -65,4 +69,8 @@ struct ConnectSessionData {
 
     // to check if matches the server version
     std::string clientVersion;
+};
+
+struct SyncStateData {
+    std::vector<Pos> snake;
 };

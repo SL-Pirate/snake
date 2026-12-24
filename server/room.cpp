@@ -168,6 +168,12 @@ Pos Room::genFood() const {
     return picked;
 }
 
+std::array<ENetPeer *, 2> Room::getPeers() {
+    std::array<ENetPeer *, MAX_NUM_PLAYERS> peers{};
+    std::ranges::transform(players, peers.begin(), [](const std::shared_ptr<Player> &player) { return player->peer; });
+    return peers;
+}
+
 std::unordered_map<std::string, std::shared_ptr<Room> > Room::roomsById = {};
 
 std::unordered_map<std::string, std::shared_ptr<Room> > Room::roomsByPlayerId = {};

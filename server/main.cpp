@@ -49,6 +49,38 @@ int main() {
                         case POLL_PLAYERS:
                             reply(event, getPlayersInRoom(event));
                             break;
+                        case SYNC_PLAYER: {
+                            const auto room = findRoomByEvent(event);
+                            room->sync(
+                                address_to_string(event->peer).value(),
+                                readPacket<SyncStateData>(event).value().data.value().snake
+                            );
+                            reply(event, "SYNCED");
+                        }
+                        break;
+                        case GET_PLAYERS: {
+                            const auto room = findRoomByEvent(event);
+                            const auto players = room->getOthers(address_to_string(event->peer).value());
+                            std::array<PlayerSendable, MAX_NUM_PLAYERS - 1> playersSendable;
+                            std::ranges::transform(
+                                players,
+                                playersSendable.begin(),
+                                [](const std::shared_ptr<Player> &player) {
+                                    return PlayerSendable{
+                                        .id = player->id,
+                                        .name = player->name,
+                                        .isAdmin = player->isAdmin,
+                                        .color = player->color,
+                                        .snake = player->snake
+                                    };
+                                }
+                            );
+                            reply(event, playersSendable);
+                        }
+                        case START_GAME: {
+                            auto room = findRoomByEvent(event);
+                            broadcast(room.value().getPeers(), "START");
+                        }
                         default: ;
                     }
                 }
@@ -98,6 +130,7 @@ static std::string joinRoom(const std::unique_ptr<ENetEvent> &event) {
             data.value().data.value().name,
             room.value().isEmpty(), // first to join is admin
             data.value().data.value().color,
+            event->peer,
             room.value().genSnake()
         )
     );
@@ -106,12 +139,16 @@ static std::string joinRoom(const std::unique_ptr<ENetEvent> &event) {
 }
 
 static std::vector<std::string> getPlayersInRoom(const std::unique_ptr<ENetEvent> &event) {
-    const auto data = readPacket<ConnectSessionData>(event);
-    if (!data.has_value() || !data.value().data.has_value()) return std::vector<std::string>{};
-    const auto roomId = data.value().data.value().roomId;
-    auto room = Room::findRoom(roomId);
+    auto room = findRoomByEvent(event);
     if (!room.has_value()) return std::vector<std::string>{};
     return room.value().getPlayerNamesInRoom();
+}
+
+static std::optional<Room> findRoomByEvent(const std::unique_ptr<ENetEvent> &event) {
+    const auto data = readPacket<ConnectSessionData>(event);
+    if (!data.has_value() || !data.value().data.has_value()) return std::nullopt;
+    const auto roomId = data.value().data.value().roomId;
+    return Room::findRoom(roomId);
 }
 
 static void disconnect(const std::unique_ptr<ENetEvent> &event) {
@@ -122,11 +159,30 @@ static void disconnect(const std::unique_ptr<ENetEvent> &event) {
 
 template<typename T>
 static void reply(const std::unique_ptr<ENetEvent> &event, T data) {
-    const std::string json = glz::write_json(data).value_or("null");
-    const auto packet = std::unique_ptr<ENetPacket>(
-        enet_packet_create(json.data(), json.size(), ENET_PACKET_FLAG_RELIABLE)
-    );
-    if (enet_peer_send(event->peer, event->channelID, packet.get()) > 0) {
-        enet_packet_destroy(packet.get());
+    const std::string json = glz::write_json(data).value_or("{}");
+    if (const auto packet = enet_packet_create(json.data(), json.size(), ENET_PACKET_FLAG_RELIABLE);
+        enet_peer_send(event->peer, event->channelID, packet) < 0) {
+        enet_packet_destroy(packet);
+    }
+}
+
+template<typename T>
+static void reply_to(ENetPeer *peer, T data) {
+    const std::string json = glz::write_json(data).value_or("{}");
+    if (const auto packet = enet_packet_create(json.data(), json.size(), ENET_PACKET_FLAG_RELIABLE);
+        enet_peer_send(peer, 0, packet) < 0) {
+        enet_packet_destroy(packet);
+    }
+}
+
+template<typename T>
+static void broadcast(const std::array<ENetPeer *, MAX_NUM_PLAYERS> &peers, T data) {
+    const std::string json = glz::write_json(data).value_or("{}");
+    const auto packet = enet_packet_create(json.data(), json.size(), ENET_PACKET_FLAG_RELIABLE);
+    for (auto peer: peers) {
+        if (
+            enet_peer_send(peer, 0, packet) < 0) {
+            enet_packet_destroy(packet);
+        }
     }
 }

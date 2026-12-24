@@ -4,12 +4,9 @@
 
 #pragma once
 
-class Pos {
+struct Pos {
     int x;
     int y;
-
-public:
-    Pos(int x, int y);
 
     [[nodiscard]] int getX() const;
 
