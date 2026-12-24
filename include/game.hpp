@@ -41,7 +41,7 @@ class Game {
 
     void singlePlayerEventHandler(wxTimerEvent &event);
 
-    void multiPlayerEventHandler(wxTimerEvent &event);
+    void chaoticEventHandler(wxTimerEvent &event);
 
     void stopGame(bool isMultiplayer) const;
 
