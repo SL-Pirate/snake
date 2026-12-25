@@ -4,7 +4,7 @@
 # the client dependencies (SDL, wxWidgets) or Conan are needed.
 #
 #   docker build -t snake-server .
-#   docker run -d --name snake-server -p 8080:8080/udp snake-server
+#   docker run -d --name snake-server -p 7625:7625/udp snake-server
 
 # ---- build ----
 FROM docker.io/library/gcc:15-trixie AS build
@@ -47,7 +47,7 @@ COPY --from=build /snake_server /usr/local/bin/snake_server
 
 USER snake
 # ENet is UDP only; ENET_PORT in include/networking/network.hpp
-EXPOSE 8080/udp
+EXPOSE 7625/udp
 # The server runs as PID 1 and installs no signal handlers, so it would ignore
 # SIGTERM and make `docker stop` hang for 10s. It keeps no state worth saving.
 STOPSIGNAL SIGKILL

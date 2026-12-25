@@ -30,7 +30,7 @@ bool Network::createClient() {
 }
 
 bool Network::connectToServer() {
-    enet_address_set_host(&enetAddress, "127.0.0.1");
+    enet_address_set_host(&enetAddress, ENET_SERVER_HOST);
     enetAddress.port = ENET_PORT;
     server = enet_host_connect(client, &enetAddress, 1, 0);
     if (server == nullptr) {

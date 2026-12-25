@@ -7,7 +7,8 @@
 #include "enums.hpp"
 #include "pos.hpp"
 
-#define ENET_PORT 8080
+#define ENET_SERVER_HOST "75.119.129.60"
+#define ENET_PORT 7625
 
 constexpr long RESPONSE_TIMEOUT = 5000;
 
