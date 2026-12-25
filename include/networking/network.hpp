@@ -48,6 +48,7 @@ public:
 };
 
 enum NetworkEventType {
+    RESPONSE = -1,
     CREATE_ROOM = 0,
     JOIN_ROOM = 1,
     POLL_PLAYERS = 2,

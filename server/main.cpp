@@ -161,7 +161,7 @@ static void disconnect(const ENetEvent &event) {
 
 template<typename T>
 static void reply(const ENetEvent &event, T data) {
-    const std::string json = glz::write_json(data).value_or("{}");
+    const std::string json = glz::write_json(NetworkPacket<T>{RESPONSE, data}).value_or("{}");
     if (const auto packet = enet_packet_create(json.data(), json.size(), ENET_PACKET_FLAG_RELIABLE);
         enet_peer_send(event.peer, event.channelID, packet) < 0) {
         enet_packet_destroy(packet);
@@ -170,7 +170,7 @@ static void reply(const ENetEvent &event, T data) {
 
 template<typename T>
 static void reply_to(ENetPeer *peer, T data) {
-    const std::string json = glz::write_json(data).value_or("{}");
+    const std::string json = glz::write_json(NetworkPacket<T>{RESPONSE, data}).value_or("{}");
     if (const auto packet = enet_packet_create(json.data(), json.size(), ENET_PACKET_FLAG_RELIABLE);
         enet_peer_send(peer, 0, packet) < 0) {
         enet_packet_destroy(packet);
@@ -179,9 +179,9 @@ static void reply_to(ENetPeer *peer, T data) {
 
 template<typename T>
 static void broadcast(const std::array<ENetPeer *, MAX_NUM_PLAYERS> &peers, T data) {
-    const std::string json = glz::write_json(data).value_or("{}");
+    const std::string json = glz::write_json(NetworkPacket<T>{RESPONSE, data}).value_or("{}");
     const auto packet = enet_packet_create(json.data(), json.size(), ENET_PACKET_FLAG_RELIABLE);
-    for (auto peer: peers) {
+    for (const auto peer: peers) {
         if (
             enet_peer_send(peer, 0, packet) < 0) {
             enet_packet_destroy(packet);
