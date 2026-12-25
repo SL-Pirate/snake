@@ -18,6 +18,8 @@ static std::vector<std::string> getPlayersInRoom(const ENetEvent &event);
 
 static std::optional<Room> findRoomByEvent(const ENetEvent &event);
 
+std::string randomString();
+
 static void disconnect(const ENetEvent &event);
 
 template <typename T>

@@ -3,6 +3,7 @@
 //
 
 #include <iostream>
+#include <random>
 #include <string>
 #include <enet/enet.h>
 #include <glaze/json/write.hpp>
@@ -10,6 +11,8 @@
 #include "networking/network.hpp"
 #include "networking/event_handler.hpp"
 #include "networking/room.hpp"
+
+static std::mt19937 gen{std::random_device{}()};
 
 int main() {
     if (enet_initialize() != 0) {
@@ -112,9 +115,11 @@ static std::optional<std::string> address_to_string(const ENetPeer *peer) {
 }
 
 static std::string createRoom(const ENetEvent &) {
-    // hardcoding room code for now
-    // TODO: Replace with secure random implementation for room code generation
-    const auto room = new Room("ABCD"); // memory is managed internally. Do not delete
+    std::string rngStr = randomString();
+    do {
+        rngStr = randomString();
+    } while (Room::findRoom(rngStr).has_value());
+    const auto room = new Room(rngStr); // memory is managed internally. Do not delete
     return room->getRoomId();
 }
 
@@ -150,6 +155,17 @@ static std::optional<Room> findRoomByEvent(const ENetEvent &event) {
     if (!data.has_value() || !data.value().data.has_value()) return std::nullopt;
     const auto roomId = data.value().data.value().roomId;
     return Room::findRoom(roomId);
+}
+
+std::string randomString() {
+    static constexpr std::string_view chars ="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+    std::uniform_int_distribution<std::size_t> dist(0, chars.size() - 1);
+
+    std::string s(7, '\0');
+    for (char& c : s)
+        c = chars[dist(gen)];
+    return s;
 }
 
 static void disconnect(const ENetEvent &event) {

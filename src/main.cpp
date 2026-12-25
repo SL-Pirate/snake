@@ -81,7 +81,7 @@ cMain::cMain() : wxFrame(nullptr, wxID_ANY, "Snake " VERSION, wxPoint(250, 50), 
         roomCodeLabel,
         wxPoint(50, 20),
         wxSize(300, 30),
-        wxALIGN_CENTER
+        wxALIGN_CENTER | wxST_NO_AUTORESIZE
     );
     new wxStaticText(multiplayerRoom, wxID_ANY, "Your name:", wxPoint(50, 72));
     yourName = new wxTextCtrl(multiplayerRoom, wxID_ANY, "", wxPoint(150, 65), wxSize(200, 30));
@@ -232,7 +232,8 @@ void cMain::startOnlineMultiplayer(wxCommandEvent &) {
         out->Show();
         return;
     }
-    roomCodeLabel = sessionId.value();
+    roomCodeLabel = "Room Code: " + wxString::FromUTF8(sessionId.value());
+    roomCode->SetLabel(roomCodeLabel);
 
     const auto name = yourName->GetValue().Trim().Trim(false).ToStdString();
     game->onlineName = name;
