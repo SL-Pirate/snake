@@ -11,6 +11,7 @@
 #include <wx/wx.h>
 
 #include "../include/networking/network.hpp"
+#include "networking/room.hpp"
 
 int main(int argc, char **argv) {
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) < 0) {
@@ -24,6 +25,7 @@ wxBEGIN_EVENT_TABLE(cMain, wxFrame)
     EVT_BUTTON(1010, cMain::startSinglePlayer)
     EVT_BUTTON(1011, cMain::startChaotic)
     EVT_BUTTON(1013, cMain::showConnectionWindow)
+    EVT_BUTTON(1014, cMain::startOnlineMultiplayerGame)
     EVT_BUTTON(1015, cMain::startOnlineMultiplayer)
     EVT_BUTTON(1016, cMain::joinOnlineMultiplayer)
     EVT_BUTTON(1012, cMain::resume)
@@ -91,8 +93,8 @@ cMain::cMain() : wxFrame(nullptr, wxID_ANY, "Snake " VERSION, wxPoint(250, 50), 
     new wxStaticText(multiplayerRoom, wxID_ANY, "Players:", wxPoint(50, 215));
     playerList = new wxListBox(multiplayerRoom, wxID_ANY, wxPoint(50, 240), wxSize(300, 90));
     multiplayerRoomStartButton = new wxButton(multiplayerRoom, 1014, "Start", wxPoint(150, 345), wxSize(100, 40));
-    // nothing to start until players have joined a room
-    multiplayerRoomStartButton->Disable();
+    // Only admins see start button
+    multiplayerRoomStartButton->Hide();
     // default close destroys the frame and leaves multiplayerRoom dangling
     multiplayerRoom->Bind(wxEVT_CLOSE_WINDOW, [this](wxCloseEvent &) { multiplayerRoom->Hide(); });
     multiplayerRoom->Bind(wxEVT_CLOSE_WINDOW, [this](wxCloseEvent &evt) {
@@ -167,8 +169,15 @@ void cMain::joinOnlineMultiplayer(wxCommandEvent &) {
         return;
     }
 
+    if (!game->network.connectToServer()) {
+        out->SetLabel("Failed to connect to server");
+        out->Show();
+        return;
+    }
+
     const std::string sessionId = roomCodeInput->GetValue().Trim().Trim(false).ToStdString();
     const auto name = yourName->GetValue().Trim().Trim(false).ToStdString();
+    game->onlineName = name;
     if (sessionId.empty()) {
         out->SetLabel("Please enter the session id or start a session");
         out->Show();
@@ -185,15 +194,20 @@ void cMain::joinOnlineMultiplayer(wxCommandEvent &) {
         return;
     }
 
+    std::optional<NetworkPacket<std::string> > gameStartEvent;
+    do {
+        gameStartEvent = game->network.readPacket<std::string>(60);
+    } while (!gameStartEvent.has_value() || gameStartEvent.value().data != GAME_START_EVENT);
+
     multiplayerRoom->Hide();
     game->gameMode = MULTIPLAYER;
-    winWidth = 592;
-    winHeight = 592;
+    winWidth = MULTIPLAYER_SCREEN_WIDTH;
+    winHeight = MULTIPLAYER_SCREEN_HEIGHT;
     gameWin->resize(winHeight + GAME_SCREEN_SCORE_HEIGHT_OFFSET, winWidth);
     startInternal();
 }
 
-void cMain::startOnlineMultiplayer(wxCommandEvent &evt) {
+void cMain::startOnlineMultiplayer(wxCommandEvent &) {
     if (!game->network.initialize()) {
         out->SetLabel("Error initializing network stack");
         out->Show();
@@ -206,18 +220,31 @@ void cMain::startOnlineMultiplayer(wxCommandEvent &evt) {
         return;
     }
 
+    if (!game->network.connectToServer()) {
+        out->SetLabel("Failed to connect to server");
+        out->Show();
+        return;
+    }
+
     const auto sessionId = game->network.createSession();
-    if (sessionId->empty()) {
+    if (!sessionId.has_value()) {
         out->SetLabel("Could not create session");
         out->Show();
         return;
     }
     roomCodeLabel = sessionId.value();
 
+    const auto name = yourName->GetValue().Trim().Trim(false).ToStdString();
+    game->onlineName = name;
+
+    multiplayerRoomStartButton->Show();
+}
+
+void cMain::startOnlineMultiplayerGame(wxCommandEvent &evt) {
     multiplayerRoom->Hide();
     game->gameMode = MULTIPLAYER;
-    winWidth = 592;
-    winHeight = 592;
+    winWidth = MULTIPLAYER_SCREEN_WIDTH;
+    winHeight = MULTIPLAYER_SCREEN_HEIGHT;
     gameWin->resize(winHeight + GAME_SCREEN_SCORE_HEIGHT_OFFSET, winWidth);
     startInternal();
 }

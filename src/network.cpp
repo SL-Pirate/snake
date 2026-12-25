@@ -19,7 +19,7 @@ void Network::deinitialize() const {
 
 bool Network::createClient() {
     if (isInitialized) {
-        client.reset(enet_host_create(nullptr, 1, 1, 0, 0));
+        client = enet_host_create(nullptr, 1, 1, 0, 0);
     }
 
     if (client == nullptr) {
@@ -30,28 +30,27 @@ bool Network::createClient() {
 }
 
 bool Network::connectToServer() {
-    enet_address_set_host(enetAddress.get(), "127.0.0.1");
-    enetAddress->port = 8080;
-    server.reset(enet_host_connect(client.get(), enetAddress.get(), 1, 0));
+    enet_address_set_host(&enetAddress, "127.0.0.1");
+    enetAddress.port = ENET_PORT;
+    server = enet_host_connect(client, &enetAddress, 1, 0);
     if (server == nullptr) {
         return false;
     }
-    const auto evt = std::make_unique<ENetEvent>();
-    if (enet_host_service(client.get(), evt.get(), 5000) > 0 && evt->type == ENET_EVENT_TYPE_CONNECT) {
+    ENetEvent evt;
+    if (enet_host_service(client, &evt, 5000) > 0 && evt.type == ENET_EVENT_TYPE_CONNECT) {
         return true;
     }
 
-    enet_peer_reset(server.get());
+    enet_peer_reset(server);
     return false;
 }
 
 template<typename T>
 void Network::sendPacket(NetworkPacket<T> data) const {
     const std::string json = glz::write_json(data).value_or("{}");
-    const auto packet = std::unique_ptr<ENetPacket>(
-        enet_packet_create(json.data(), json.size(), ENET_PACKET_FLAG_RELIABLE));
-    enet_peer_send(server.get(), 0, packet.get());
-    enet_host_flush(client.get());
+    const auto packet = enet_packet_create(json.data(), json.size(), ENET_PACKET_FLAG_RELIABLE);
+    enet_peer_send(server, 0, packet);
+    enet_host_flush(client);
 }
 
 bool Network::connectToSession(std::string roomId, std::string name) const {
@@ -75,16 +74,16 @@ std::optional<std::string> Network::createSession() const {
 }
 
 void Network::disconnectFromSession() const {
-    enet_peer_disconnect(server.get(), 0);
-    const auto evt = std::make_unique<ENetEvent>();
+    enet_peer_disconnect(server, 0);
+    ENetEvent evt;
 
     /* Allow up to 3 seconds for the disconnect to succeed
      * and drop any packets received packets.
      */
-    while (enet_host_service(client.get(), evt.get(), 3000) > 0) {
-        switch (evt->type) {
+    while (enet_host_service(client, &evt, 3000) > 0) {
+        switch (evt.type) {
             case ENET_EVENT_TYPE_RECEIVE:
-                enet_packet_destroy(evt->packet);
+                enet_packet_destroy(evt.packet);
                 break;
 
             case ENET_EVENT_TYPE_DISCONNECT:
@@ -96,20 +95,21 @@ void Network::disconnectFromSession() const {
 
     /* We've arrived here, so the disconnect attempt didn't */
     /* succeed yet.  Force the connection down.             */
-    enet_peer_reset(server.get());
+    enet_peer_reset(server);
 }
 
 template<typename T>
 std::optional<NetworkPacket<T> > Network::readPacket(const long timeout) const {
-    if (enet_host_service(client.get(), event.get(), timeout) > 0) {
-        if (event->type == ENET_EVENT_TYPE_RECEIVE) {
-            std::string_view data(reinterpret_cast<const char *>(event->packet->data), event->packet->dataLength);
+    ENetEvent event;
+    if (enet_host_service(client, &event, timeout) > 0) {
+        if (event.type == ENET_EVENT_TYPE_RECEIVE) {
+            std::string_view data(reinterpret_cast<const char *>(event.packet->data), event.packet->dataLength);
             auto packet = NetworkPacket<T>{};
             if (glz::read<netOpts>(packet, data)) {
                 return std::nullopt;
             }
 
-            enet_packet_destroy(event->packet);
+            enet_packet_destroy(event.packet);
             return packet;
         }
     }

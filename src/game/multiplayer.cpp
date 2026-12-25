@@ -3,7 +3,8 @@
 //
 
 #include "game.hpp"
+#include "networking/room.hpp"
 
-void Game::startMultiPlayer() {
-
+void Game::startMultiPlayer() const {
+    
 }

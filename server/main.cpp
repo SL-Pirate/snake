@@ -3,7 +3,6 @@
 //
 
 #include <iostream>
-#include <memory>
 #include <string>
 #include <enet/enet.h>
 #include <glaze/json/write.hpp>
@@ -11,8 +10,6 @@
 #include "networking/network.hpp"
 #include "networking/event_handler.hpp"
 #include "networking/room.hpp"
-
-#define ENET_PORT 8080
 
 int main() {
     if (enet_initialize() != 0) {
@@ -22,10 +19,10 @@ int main() {
     atexit(enet_deinitialize);
 
     ENetAddress address;
-    const auto event = std::make_unique<ENetEvent>();
+    ENetEvent event;
     address.host = ENET_HOST_ANY;
     address.port = ENET_PORT;
-    const auto server = std::unique_ptr<ENetHost>(enet_host_create(&address, 0, 1, 0, 0));
+    const auto server = enet_host_create(&address, ENET_PROTOCOL_MAXIMUM_PEER_ID, 1, 0, 0);
     if (server == nullptr) {
         std::cerr << "Failed to create ENetHost. Aborting." << std::endl;
         return EXIT_FAILURE;
@@ -34,10 +31,10 @@ int main() {
     std::cout << "Starting server on " << address.host << ":" << address.port << std::endl;
 
     while (true) {
-        while (enet_host_service(server.get(), event.get(), 1) > 0) {
-            if (event->type == ENET_EVENT_TYPE_DISCONNECT) {
+        while (enet_host_service(server, &event, 1) > 0) {
+            if (event.type == ENET_EVENT_TYPE_DISCONNECT) {
                 disconnect(event);
-            } else if (event->type == ENET_EVENT_TYPE_RECEIVE) {
+            } else if (event.type == ENET_EVENT_TYPE_RECEIVE) {
                 if (auto body = readPacket<std::string>(event); body.has_value()) {
                     switch (body.value().type) {
                         case CREATE_ROOM:
@@ -50,17 +47,18 @@ int main() {
                             reply(event, getPlayersInRoom(event));
                             break;
                         case SYNC_PLAYER: {
-                            const auto room = findRoomByEvent(event);
+                            const auto data = readPacket<SyncStateData>(event);
+                            const auto room = Room::findRoom(data.value().data.value().roomId);
                             room->sync(
-                                address_to_string(event->peer).value(),
-                                readPacket<SyncStateData>(event).value().data.value().snake
+                                address_to_string(event.peer).value(),
+                                data.value().data.value().snake
                             );
                             reply(event, "SYNCED");
+                            break;
                         }
-                        break;
                         case GET_PLAYERS: {
                             const auto room = findRoomByEvent(event);
-                            const auto players = room->getOthers(address_to_string(event->peer).value());
+                            const auto players = room->getOthers(address_to_string(event.peer).value());
                             std::array<PlayerSendable, MAX_NUM_PLAYERS - 1> playersSendable;
                             std::ranges::transform(
                                 players,
@@ -76,30 +74,31 @@ int main() {
                                 }
                             );
                             reply(event, playersSendable);
+                            break;
                         }
                         case START_GAME: {
                             auto room = findRoomByEvent(event);
-                            broadcast(room.value().getPeers(), "START");
+                            broadcast(room.value().getPeers(), GAME_START_EVENT);
+                            break;
                         }
                         default: ;
                     }
                 }
             }
 
-            enet_packet_destroy(event->packet);
+            enet_packet_destroy(event.packet);
         }
     }
 }
 
 template<typename T>
-static std::optional<NetworkPacket<T> > readPacket(const std::unique_ptr<ENetEvent> &event) {
-    std::string_view data(reinterpret_cast<const char *>(event->packet->data), event->packet->dataLength);
+static std::optional<NetworkPacket<T> > readPacket(const ENetEvent &event) {
+    std::string_view data(reinterpret_cast<const char *>(event.packet->data), event.packet->dataLength);
     auto packet = NetworkPacket<T>{};
     if (glz::read<Network::netOpts>(packet, data)) {
         return std::nullopt;
     }
 
-    enet_packet_destroy(event->packet);
     return packet;
 }
 
@@ -112,12 +111,14 @@ static std::optional<std::string> address_to_string(const ENetPeer *peer) {
     return std::nullopt;
 }
 
-static std::string createRoom(const std::unique_ptr<ENetEvent> &event) {
-    const auto room = new Room(address_to_string(event->peer).value()); // memory is managed internally. Do not delete
+static std::string createRoom(const ENetEvent &) {
+    // hardcoding room code for now
+    // TODO: Replace with secure random implementation for room code generation
+    const auto room = new Room("ABCD"); // memory is managed internally. Do not delete
     return room->getRoomId();
 }
 
-static std::string joinRoom(const std::unique_ptr<ENetEvent> &event) {
+static std::string joinRoom(const ENetEvent &event) {
     const auto data = readPacket<ConnectSessionData>(event);
     if (!data.has_value() || !data.value().data.has_value()) return "null";
     const auto roomId = data.value().data.value().roomId;
@@ -126,11 +127,11 @@ static std::string joinRoom(const std::unique_ptr<ENetEvent> &event) {
     if (room.value().isFull()) return "ROOM_FULL";
     room.value().joinRoom(
         std::make_shared<Player>(
-            address_to_string(event->peer).value(),
+            address_to_string(event.peer).value(),
             data.value().data.value().name,
             room.value().isEmpty(), // first to join is admin
             data.value().data.value().color,
-            event->peer,
+            event.peer,
             room.value().genSnake()
         )
     );
@@ -138,30 +139,31 @@ static std::string joinRoom(const std::unique_ptr<ENetEvent> &event) {
     return "OK";
 }
 
-static std::vector<std::string> getPlayersInRoom(const std::unique_ptr<ENetEvent> &event) {
+static std::vector<std::string> getPlayersInRoom(const ENetEvent &event) {
     auto room = findRoomByEvent(event);
     if (!room.has_value()) return std::vector<std::string>{};
     return room.value().getPlayerNamesInRoom();
 }
 
-static std::optional<Room> findRoomByEvent(const std::unique_ptr<ENetEvent> &event) {
+static std::optional<Room> findRoomByEvent(const ENetEvent &event) {
     const auto data = readPacket<ConnectSessionData>(event);
     if (!data.has_value() || !data.value().data.has_value()) return std::nullopt;
     const auto roomId = data.value().data.value().roomId;
     return Room::findRoom(roomId);
 }
 
-static void disconnect(const std::unique_ptr<ENetEvent> &event) {
-    const auto address = address_to_string(event->peer).value();
+static void disconnect(const ENetEvent &event) {
+    const auto address = address_to_string(event.peer).value();
     const auto room = Room::findRoomByPlayerId(address);
+    if (room == nullptr) return;
     room->disconnect(address);
 }
 
 template<typename T>
-static void reply(const std::unique_ptr<ENetEvent> &event, T data) {
+static void reply(const ENetEvent &event, T data) {
     const std::string json = glz::write_json(data).value_or("{}");
     if (const auto packet = enet_packet_create(json.data(), json.size(), ENET_PACKET_FLAG_RELIABLE);
-        enet_peer_send(event->peer, event->channelID, packet) < 0) {
+        enet_peer_send(event.peer, event.channelID, packet) < 0) {
         enet_packet_destroy(packet);
     }
 }

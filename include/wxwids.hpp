@@ -1,6 +1,5 @@
 #pragma once
 
-#include <enet/enet.h>
 #include <wx/wx.h>
 
 #include "main.hpp"
@@ -25,7 +24,7 @@ public:
     void discoverPlayers(wxTimerEvent &evt);
 
 private:
-    std::unique_ptr<Game> game = nullptr;
+    std::unique_ptr<Game> game;
     std::shared_ptr<Window> gameWin = nullptr;
     wxButton *singlePlayerButton = nullptr;
     wxButton *resumeButton = nullptr;
@@ -59,6 +58,8 @@ private:
     void onClose(wxCloseEvent &evt);
 
     void resume(wxCommandEvent &evt);
+
+    void startOnlineMultiplayerGame(wxCommandEvent &evt);
 
     wxDECLARE_EVENT_TABLE();
 };

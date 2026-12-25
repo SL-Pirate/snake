@@ -12,6 +12,8 @@
 #define CELL_SIZE 16
 #define FOOD_COUNT 3
 
+#define GAME_START_EVENT "START"
+
 #include <array>
 #include <memory>
 #include <unordered_map>

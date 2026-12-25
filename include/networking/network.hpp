@@ -1,6 +1,5 @@
 # pragma once
 
-#include <memory>
 #include <enet/enet.h>
 #include <optional>
 #include <glaze/core/opts.hpp>
@@ -8,22 +7,18 @@
 #include "enums.hpp"
 #include "pos.hpp"
 
+#define ENET_PORT 8080
+
 constexpr long RESPONSE_TIMEOUT = 5000;
 
 template <typename T>
 struct NetworkPacket;
 
 class Network {
-    std::unique_ptr<ENetHost> client = nullptr;
+    ENetHost* client = nullptr;
     bool isInitialized = false;
-    std::unique_ptr<ENetAddress> enetAddress = nullptr;
-    std::unique_ptr<ENetPeer> server = nullptr;
-    std::unique_ptr<ENetEvent> event = nullptr;
-
-    bool connectToServer();
-
-    template <typename T>
-    void sendPacket(NetworkPacket<T> data) const;
+    ENetAddress enetAddress = {};
+    ENetPeer* server = nullptr;
 
 public:
     static constexpr glz::opts netOpts{.null_terminated = false};
@@ -38,11 +33,16 @@ public:
 
     void disconnectFromSession() const;
 
+    bool connectToServer();
+
     [[nodiscard]] std::optional<std::string> createSession() const;
 
     // will block the thread for timeout milliseconds
     template <typename T>
     [[nodiscard]] std::optional<NetworkPacket<T>> readPacket(long timeout) const;
+
+    template <typename T>
+    void sendPacket(NetworkPacket<T> data) const;
 
     [[nodiscard]] std::vector<std::string> discoverPlayers() const;
 };
@@ -72,5 +72,6 @@ struct ConnectSessionData {
 };
 
 struct SyncStateData {
+    std::string roomId;
     std::vector<Pos> snake;
 };

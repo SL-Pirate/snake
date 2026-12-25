@@ -54,7 +54,7 @@ public:
 
     void startChaotic();
 
-    void startMultiPlayer();
+    void startMultiPlayer() const;
 
     void resume();
 
@@ -63,4 +63,6 @@ public:
     std::unique_ptr<Snake> snake2 = nullptr;
     Network network = Network();
     GameMode gameMode = SINGLE_PLAYER;
+
+    std::optional<std::string> onlineName;
 };

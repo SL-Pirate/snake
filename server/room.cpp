@@ -15,6 +15,7 @@ static std::mt19937 gen{std::random_device{}()};
 void Room::disconnect(const std::string &playerId) {
     auto playerFound = false;
     for (int i = 0; i < MAX_NUM_PLAYERS; i++) {
+        if (players[i] == nullptr) { continue; }
         if (players[i]->id == playerId) {
             players[i] = nullptr;
             playerFound = true;
@@ -118,6 +119,7 @@ bool Room::isFull() const {
 
 Room::Room(const std::string &roomId) {
     this->roomId = roomId;
+    roomsById.emplace(roomId, this);
 }
 
 void Room::sync(const std::string &playerId, const std::vector<Pos> &player) const {
